@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prismfall — Keeper of the Last Light</title>
+<meta name="description" content="Prismfall: a mirror light-routing puzzle. Rotate mirrors, split beams and bend light through portals to wake every crystal.">
+<style>
+  :root{
+    --bg:#070812; --bg2:#0d0f24; --panel:rgba(20,22,48,.78); --panel2:rgba(30,33,70,.65);
+    --line:rgba(150,160,255,.22); --text:#eef0ff; --muted:#a7abd6; --accent:#22d3ee;
+    --accent2:#e879f9; --amber:#fbbf24; --good:#a3e635; --radius:16px;
+    --shadow:0 18px 50px rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:
+      radial-gradient(1100px 600px at 15% -10%, rgba(34,211,238,.16), transparent 60%),
+      radial-gradient(900px 700px at 110% 10%, rgba(232,121,249,.14), transparent 60%),
+      radial-gradient(800px 600px at 50% 115%, rgba(251,191,36,.08), transparent 60%),
+      linear-gradient(160deg,var(--bg2),var(--bg) 55%);
+    color:var(--text); overflow:hidden;
+  }
+  button{font-family:inherit; cursor:pointer;}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  #app{display:flex; flex-direction:column; height:100vh; height:100dvh;}
+
+  /* ---------- header ---------- */
+  header{
+    flex:0 0 auto; display:flex; align-items:center; gap:14px;
+    padding:8px 16px; border-bottom:1px solid var(--line);
+    background:rgba(10,11,30,.55); backdrop-filter:blur(8px); z-index:5;
+  }
+  .logo{display:flex; align-items:center; gap:11px; min-width:0;}
+  .logo svg{flex:0 0 auto; filter:drop-shadow(0 0 10px rgba(34,211,238,.55));}
+  .logo h1{
+    font-size:21px; letter-spacing:.14em; font-weight:800; white-space:nowrap;
+    background:linear-gradient(92deg,#67e8f9,#a5b4fc 38%,#f0abfc 68%,#fcd34d);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .logo small{display:block; font-size:10.5px; letter-spacing:.28em; color:var(--muted); font-weight:600; margin-top:1px;}
+  .head-spacer{flex:1;}
+  .head-stat{
+    display:flex; align-items:center; gap:7px; padding:6px 12px; border:1px solid var(--line);
+    border-radius:999px; background:var(--panel2); font-size:13.5px; font-weight:700; white-space:nowrap;
+  }
+  .head-stat .star{color:var(--amber); text-shadow:0 0 8px rgba(251,191,36,.7);}
+  .head-stat .lbl{color:var(--muted); font-weight:600; font-size:11px; letter-spacing:.12em;}
+  .icon-btn{
+    width:38px; height:38px; border-radius:11px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--text); font-size:16px; font-weight:700;
+    display:inline-flex; align-items:center; justify-content:center; transition:.15s;
+  }
+  .icon-btn:hover{border-color:var(--accent); color:var(--accent); transform:translateY(-1px);}
+
+  /* ---------- layout ---------- */
+  main{flex:1; display:flex; min-height:0;}
+  #stageWrap{flex:1; position:relative; min-width:0; min-height:0;}
+  #game{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:manipulation;}
+  aside{
+    flex:0 0 284px; border-left:1px solid var(--line); background:rgba(12,13,34,.6);
+    backdrop-filter:blur(8px); padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;
+  }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 15px; box-shadow:var(--shadow);}
+  .card h2{font-size:12px; letter-spacing:.24em; color:var(--muted); font-weight:700; margin-bottom:9px;}
+  #levelTitle{font-size:20px; font-weight:800; line-height:1.2;}
+  #levelSub{color:var(--muted); font-size:12.5px; margin-top:3px; letter-spacing:.06em;}
+  #levelTip{color:#cfd3ff; font-size:13.5px; line-height:1.5; margin-top:9px;}
+  .stat-row{display:flex; gap:10px;}
+  .stat{flex:1; text-align:center; background:rgba(8,9,26,.55); border:1px solid var(--line); border-radius:12px; padding:9px 4px;}
+  .stat b{display:block; font-size:21px; line-height:1.1;}
+  .stat span{font-size:10px; letter-spacing:.18em; color:var(--muted); font-weight:700;}
+  #crystalPips{display:flex; flex-wrap:wrap; gap:7px; margin-top:4px;}
+  .pip{
+    width:20px; height:20px; clip-path:polygon(50% 0,100% 38%,78% 100%,22% 100%,0 38%);
+    background:var(--c); opacity:.22; transition:.3s;
+  }
+  .pip.lit{opacity:1; filter:drop-shadow(0 0 7px var(--c)); transform:scale(1.12);}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    border:1px solid var(--line); background:var(--panel2); color:var(--text);
+    border-radius:12px; padding:11px 16px; font-size:14.5px; font-weight:700; transition:.15s;
+  }
+  .btn:hover:not(:disabled){border-color:var(--accent); color:#fff; transform:translateY(-1px); box-shadow:0 6px 18px rgba(34,211,238,.22);}
+  .btn:disabled{opacity:.38; cursor:not-allowed;}
+  .btn.primary{
+    background:linear-gradient(92deg,#0891b2,#6366f1 55%,#c026d3); border-color:transparent; color:#fff;
+    box-shadow:0 8px 24px rgba(99,102,241,.45);
+  }
+  .btn.primary:hover{filter:brightness(1.14); color:#fff;}
+  .btn-row{display:grid; grid-template-columns:1fr 1fr; gap:9px;}
+  .btn-row .btn{padding:11px 6px;}
+  .legend{list-style:none; display:flex; flex-direction:column; gap:8px; font-size:13px; color:#cfd3ff;}
+  .legend li{display:flex; align-items:center; gap:10px;}
+  .swatch{flex:0 0 22px; height:22px; display:inline-flex; align-items:center; justify-content:center; font-weight:800;}
+  .keys{font-size:12.5px; color:var(--muted); line-height:1.9;}
+  kbd{
+    background:rgba(8,9,26,.8); border:1px solid var(--line); border-bottom-width:2px; border-radius:6px;
+    padding:1px 6px; font-family:inherit; font-size:11.5px; color:var(--text); font-weight:700;
+  }
+  #progressDots{display:flex; gap:5px; flex-wrap:wrap;}
+  .dot{width:15px; height:15px; border-radius:50%; border:1px solid var(--line); background:rgba(8,9,26,.6); padding:0;}
+  .dot.done{background:linear-gradient(135deg,var(--accent),var(--accent2)); border-color:transparent; box-shadow:0 0 8px rgba(34,211,238,.6);}
+  .dot.current{outline:2px solid var(--amber); outline-offset:1px;}
+  .dot:disabled{opacity:.35; cursor:not-allowed;}
+
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    padding:20px; z-index:4; background:rgba(5,6,18,.52); backdrop-filter:blur(3px);
+    opacity:1; transition:opacity .25s;
+  }
+  .overlay.hidden{opacity:0; pointer-events:none;}
+  .sheet{
+    max-width:560px; width:100%; max-height:100%; overflow-y:auto; text-align:center;
+    background:linear-gradient(165deg,rgba(30,33,74,.94),rgba(13,14,38,.96));
+    border:1px solid rgba(150,160,255,.35); border-radius:22px; padding:30px 34px;
+    box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .prism-art{
+    width:92px; height:82px; margin:0 auto 14px;
+    clip-path:polygon(50% 0,100% 100%,0 100%);
+    background:conic-gradient(from 210deg at 50% 65%,#22d3ee,#818cf8,#e879f9,#fbbf24,#a3e635,#22d3ee);
+    filter:drop-shadow(0 0 26px rgba(129,140,248,.75));
+    animation:floaty 3.6s ease-in-out infinite;
+  }
+  @keyframes floaty{0%,100%{transform:translateY(0) rotate(-1.2deg);}50%{transform:translateY(-9px) rotate(1.2deg);}}
+  .sheet h2.big{
+    font-size:44px; letter-spacing:.1em; font-weight:900; line-height:1.05;
+    background:linear-gradient(92deg,#67e8f9,#a5b4fc 38%,#f0abfc 68%,#fcd34d);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .sheet .tagline{color:var(--muted); letter-spacing:.3em; font-size:11.5px; font-weight:700; margin:7px 0 15px;}
+  .sheet p.story{color:#d6d9ff; font-size:15px; line-height:1.65; margin-bottom:20px;}
+  .sheet .menu{display:flex; flex-direction:column; gap:10px; max-width:320px; margin:0 auto;}
+  .sheet .menu .btn{padding:13px 18px; font-size:15.5px;}
+  .sheet h2.plain{font-size:27px; font-weight:800; margin-bottom:12px;}
+  .sheet .left{text-align:left; color:#d6d9ff; font-size:14.5px; line-height:1.65;}
+  .sheet .left p{margin-bottom:11px;}
+  .sheet .left b{color:#fff;}
+  .stars-big{font-size:46px; letter-spacing:10px; color:rgba(255,255,255,.16); margin:6px 0 4px;}
+  .stars-big .on{color:var(--amber); text-shadow:0 0 20px rgba(251,191,36,.85); animation:starpop .55s backwards;}
+  .stars-big .on:nth-child(2){animation-delay:.16s;} .stars-big .on:nth-child(3){animation-delay:.32s;}
+  @keyframes starpop{from{transform:scale(.2) rotate(-40deg); opacity:0;}to{transform:scale(1) rotate(0); opacity:1;}}
+  .complete-stats{display:flex; gap:10px; justify-content:center; margin:14px 0 20px;}
+  .complete-stats .stat{min-width:92px;}
+  #levelGrid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:6px 0 18px;}
+  .lvl-btn{
+    border:1px solid var(--line); background:rgba(8,9,26,.55); color:var(--text); border-radius:14px;
+    padding:12px 4px 9px; font-weight:800; font-size:19px; transition:.15s; line-height:1.15;
+  }
+  .lvl-btn small{display:block; font-size:11px; color:var(--amber); letter-spacing:2px; margin-top:3px; min-height:14px;}
+  .lvl-btn small.dim{color:var(--muted);}
+  .lvl-btn:hover:not(:disabled){border-color:var(--accent); transform:translateY(-2px); box-shadow:0 8px 20px rgba(34,211,238,.25);}
+  .lvl-btn:disabled{opacity:.4; cursor:not-allowed;}
+  .lvl-btn.current{outline:2px solid var(--amber); outline-offset:1px;}
+  #toast{
+    position:absolute; left:50%; bottom:22px; transform:translate(-50%,16px); z-index:6;
+    background:rgba(13,14,38,.94); border:1px solid var(--accent); color:var(--text);
+    padding:10px 18px; border-radius:999px; font-size:14px; font-weight:600;
+    opacity:0; pointer-events:none; transition:.25s; box-shadow:var(--shadow); max-width:92%; text-align:center;
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0);}
+
+  @media (max-width:900px){
+    aside{flex-basis:232px; padding:12px;}
+    .logo small{display:none;}
+    .head-stat .lbl{display:none;}
+  }
+  @media (max-width:680px){
+    main{flex-direction:column;}
+    #stageWrap{flex:1 1 auto;}
+    aside{flex:0 0 auto; border-left:none; border-top:1px solid var(--line); flex-direction:row; flex-wrap:wrap; overflow:visible;}
+    aside .card{flex:1 1 200px;}
+    aside .hide-small{display:none;}
+    .logo h1{font-size:16px;}
+    .sheet{padding:22px 18px;} .sheet h2.big{font-size:32px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">
+      <svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#818cf8"/>
+          <stop offset="1" stop-color="#e879f9"/></linearGradient></defs>
+        <polygon points="17,1 33,29 1,29" fill="url(#lg)" opacity=".92"/>
+        <polygon points="17,1 24,29 10,29" fill="#ffffff" opacity=".22"/>
+      </svg>
+      <div><h1>PRISMFALL</h1><small>KEEPER OF THE LAST LIGHT</small></div>
+    </div>
+    <div class="head-spacer"></div>
+    <div class="head-stat" title="Total stars"><span class="star">&#9733;</span><span id="totalStars">0 / 36</span></div>
+    <div class="head-stat" title="Total score"><span class="lbl">SCORE</span><span id="totalScore">0</span></div>
+    <button class="icon-btn" id="levelsBtn" title="Level select" aria-label="Level select">&#9776;</button>
+    <button class="icon-btn" id="muteBtn" title="Sound on/off (M)" aria-label="Toggle sound">&#128266;</button>
+    <button class="icon-btn" id="helpBtn" title="Help / pause (Esc)" aria-label="Help and pause">?</button>
+  </header>
+
+  <main>
+    <section id="stageWrap">
+      <canvas id="game" role="img" aria-label="Prismfall puzzle board. Click a mirror to rotate it, or use arrow keys and Space."></canvas>
+
+      <div class="overlay" id="titleScreen">
+        <div class="sheet">
+          <div class="prism-art" aria-hidden="true"></div>
+          <h2 class="big">PRISMFALL</h2>
+          <div class="tagline">KEEPER OF THE LAST LIGHT</div>
+          <p class="story">The last prisms of the sky-temple have gone dark. You are their keeper.
+            Turn the mirrors, split the beams and bend light through the veils &mdash;
+            wake every crystal, and let the light fall again.</p>
+          <div class="menu">
+            <button class="btn primary" id="playBtn">Play</button>
+            <button class="btn" id="titleLevelsBtn">Level Select</button>
+            <button class="btn" id="titleHelpBtn">How to Play</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="levelSelect">
+        <div class="sheet">
+          <h2 class="plain">Choose a Chamber</h2>
+          <div id="levelGrid"></div>
+          <div class="menu"><button class="btn" id="levelsBackBtn">Back</button></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="helpOverlay">
+        <div class="sheet">
+          <h2 class="plain">How to Play</h2>
+          <div class="left">
+            <p><b>Goal:</b> light <b>every crystal</b> with a beam of its own colour, all at the same time.</p>
+            <p><b>Mirrors</b> &mdash; click one (or move the cursor with <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> and press <kbd>Space</kbd>) to flip it between <b>/</b> and <b>\</b>. Beams bounce off at a right angle.</p>
+            <p><b>Splitters</b> (diamond prisms) let a beam pass straight through <i>and</i> reflect a second beam &mdash; one light, two paths. They rotate too.</p>
+            <p><b>Veil portals</b> (swirling rings) carry a beam to the matching ring, keeping its direction.</p>
+            <p><b>Walls</b> block light. Crystals let any beam pass through, but only wake for their own colour.</p>
+            <p>Finish in as few moves as you can: match <b>par</b> for three stars. Stuck? The <b>Hint</b> button glows on a mirror worth turning.</p>
+            <p class="keys"><kbd>R</kbd> restart &nbsp; <kbd>U</kbd> undo &nbsp; <kbd>H</kbd> hint &nbsp;
+              <kbd>M</kbd> mute &nbsp; <kbd>Esc</kbd> pause / help &nbsp; <kbd>Enter</kbd> rotate</p>
+          </div>
+          <div class="menu" style="margin-top:16px;"><button class="btn primary" id="helpCloseBtn">Back to the Light</button></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="completeOverlay">
+        <div class="sheet">
+          <h2 class="plain" id="completeTitle">Chamber Lit!</h2>
+          <div class="stars-big" id="completeStars"></div>
+          <p class="story" id="completeText" style="margin-bottom:4px;"></p>
+          <div class="complete-stats">
+            <div class="stat"><b id="completeMoves">0</b><span>MOVES</span></div>
+            <div class="stat"><b id="completePar">0</b><span>PAR</span></div>
+            <div class="stat"><b id="completeScore">0</b><span>SCORE</span></div>
+          </div>
+          <div class="menu">
+            <button class="btn primary" id="nextBtn">Next Chamber</button>
+            <button class="btn" id="replayBtn">Replay</button>
+            <button class="btn" id="completeLevelsBtn">Level Select</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" role="status"></div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2 id="levelKicker">CHAMBER 1 OF 12</h2>
+        <div id="levelTitle">First Light</div>
+        <div id="levelSub"></div>
+        <p id="levelTip"></p>
+        <div style="margin-top:12px;">
+          <h2 style="margin-bottom:5px;">CRYSTALS</h2>
+          <div id="crystalPips"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="stat-row">
+          <div class="stat"><b id="movesVal">0</b><span>MOVES</span></div>
+          <div class="stat"><b id="parVal">0</b><span>PAR</span></div>
+          <div class="stat"><b id="bestVal">&ndash;</b><span>BEST</span></div>
+        </div>
+        <div class="btn-row" style="margin-top:11px;">
+          <button class="btn" id="hintBtn" title="Hint (H)">&#128161; Hint</button>
+          <button class="btn" id="undoBtn" title="Undo (U)">&#8617; Undo</button>
+          <button class="btn" id="restartBtn" title="Restart (R)">&#8635; Restart</button>
+          <button class="btn" id="panelLevelsBtn" title="Level select">&#9776; Levels</button>
+        </div>
+      </div>
+      <div class="card hide-small">
+        <h2>LEGEND</h2>
+        <ul class="legend">
+          <li><span class="swatch" style="color:#c7d2fe;">&#9585;</span> Mirror &mdash; click to flip / \</li>
+          <li><span class="swatch" style="color:#67e8f9;">&#9670;</span> Splitter &mdash; beam passes + reflects</li>
+          <li><span class="swatch" style="color:#e879f9;">&#9711;</span> Veil portal &mdash; beam emerges at its twin</li>
+          <li><span class="swatch" style="color:#fbbf24;">&#11043;</span> Crystal &mdash; wakes for its own colour</li>
+        </ul>
+      </div>
+      <div class="card hide-small">
+        <h2>PROGRESS</h2>
+        <div id="progressDots"></div>
+        <p class="keys" style="margin-top:10px;">
+          <kbd>&larr;&uarr;&darr;&rarr;</kbd> cursor &nbsp;<kbd>Space</kbd> rotate<br>
+          <kbd>R</kbd> restart &nbsp;<kbd>U</kbd> undo &nbsp;<kbd>H</kbd> hint &nbsp;<kbd>M</kbd> mute
+        </p>
+      </div>
+    </aside>
+  </main>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   PRISMFALL — Keeper of the Last Light
+   An original mirror light-routing puzzle. Single file, no
+   external assets. All art is drawn in canvas; all sound is
+   synthesized with WebAudio.
+   ============================================================ */
+
+const COLORS = {
+  cyan:   { main:"#22d3ee", soft:"#a5f3fc", name:"Cyan"   },
+  magenta:{ main:"#e879f9", soft:"#f5d0fe", name:"Magenta"},
+  amber:  { main:"#fbbf24", soft:"#fde68a", name:"Amber"  },
+  violet: { main:"#a78bfa", soft:"#ddd6fe", name:"Violet" },
+  lime:   { main:"#a3e635", soft:"#d9f99d", name:"Lime"   }
+};
+
+/* Directions: 0=N 1=E 2=S 3=W. Mirror state 0 = "/" , 1 = "\".
+   Reflect tables map incoming travel direction -> outgoing. */
+const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+const REFLECT = [ [1,0,3,2],   /* / : N->E E->N S->W W->S */
+                  [3,2,1,0] ]; /* \ : N->W E->S S->E W->N */
+
+/* Level format (also parsed by tools/solve.mjs — keep the markers):
+   w,h grid size; walls [x,y]; emitters {x,y,dir,color};
+   mirrors/splitters {x,y,s} s=initial state; portals {x,y,id} in pairs;
+   crystals {x,y,color}; par = minimum rotations from the start state. */
+const LEVELS = /*LEVELS_START*/[
+ {"name":"First Light","tip":"Click the mirror to flip it. Bounce the cyan beam up into the crystal.","w":8,"h":6,"par":1,
+  "walls":[[2,2],[6,2],[1,0]],
+  "emitters":[{"x":0,"y":4,"dir":1,"color":"cyan"}],
+  "mirrors":[{"x":5,"y":4,"s":1},{"x":2,"y":1,"s":1}],
+  "splitters":[],"portals":[],
+  "crystals":[{"x":5,"y":1,"color":"cyan"}]},
+ {"name":"Bend Twice","tip":"Two turns: send the magenta beam down, then across. Crystals let light pass through them.","w":9,"h":7,"par":2,
+  "walls":[[5,3],[6,3],[1,5]],
+  "emitters":[{"x":0,"y":1,"dir":1,"color":"magenta"}],
+  "mirrors":[{"x":3,"y":1,"s":0},{"x":3,"y":5,"s":0},{"x":7,"y":1,"s":0}],
+  "splitters":[],"portals":[],
+  "crystals":[{"x":3,"y":3,"color":"magenta"},{"x":7,"y":5,"color":"magenta"}]},
+ {"name":"Two Rivers","tip":"Two colours, two rivers. A crystal only wakes for a beam of its own colour.","w":10,"h":7,"par":3,
+  "walls":[[5,5],[8,4],[2,2]],
+  "emitters":[{"x":0,"y":1,"dir":1,"color":"cyan"},{"x":9,"y":6,"dir":3,"color":"amber"}],
+  "mirrors":[{"x":4,"y":1,"s":0},{"x":4,"y":4,"s":1},{"x":6,"y":6,"s":0},{"x":8,"y":1,"s":1}],
+  "splitters":[],"portals":[],
+  "crystals":[{"x":4,"y":3,"color":"cyan"},{"x":1,"y":4,"color":"cyan"},
+              {"x":8,"y":6,"color":"amber"},{"x":6,"y":2,"color":"amber"}]},
+ {"name":"The Long Hall","tip":"One violet beam, four turns, the whole hall to cross. Mind the decoy mirrors.","w":10,"h":8,"par":4,
+  "walls":[[4,3],[5,3],[4,4],[8,6]],
+  "emitters":[{"x":0,"y":6,"dir":1,"color":"violet"}],
+  "mirrors":[{"x":2,"y":6,"s":1},{"x":2,"y":2,"s":1},{"x":7,"y":2,"s":0},{"x":7,"y":5,"s":1},
+             {"x":5,"y":6,"s":0},{"x":9,"y":2,"s":1}],
+  "splitters":[],"portals":[],
+  "crystals":[{"x":2,"y":4,"color":"violet"},{"x":5,"y":2,"color":"violet"},{"x":4,"y":5,"color":"violet"}]},
+ {"name":"Split Decision","tip":"New: the diamond splitter. Light passes straight through it AND reflects — one beam becomes two.","w":10,"h":7,"par":2,
+  "walls":[[4,5],[2,5],[7,1],[7,5]],
+  "emitters":[{"x":0,"y":3,"dir":1,"color":"cyan"}],
+  "mirrors":[{"x":4,"y":1,"s":0},{"x":1,"y":5,"s":0}],
+  "splitters":[{"x":4,"y":3,"s":1}],
+  "portals":[],
+  "crystals":[{"x":1,"y":1,"color":"cyan"},{"x":6,"y":3,"color":"cyan"},{"x":8,"y":3,"color":"cyan"}]},
+ {"name":"Through the Veil","tip":"New: veil portals. A beam entering one ring emerges from its twin, still travelling the same way.","w":10,"h":7,"par":2,
+  "walls":[[5,2],[5,3],[5,4],[2,1],[2,5]],
+  "emitters":[{"x":0,"y":3,"dir":1,"color":"magenta"}],
+  "mirrors":[{"x":8,"y":1,"s":0},{"x":8,"y":5,"s":1},{"x":1,"y":1,"s":1}],
+  "splitters":[],
+  "portals":[{"x":4,"y":3,"id":1},{"x":6,"y":1,"id":1}],
+  "crystals":[{"x":7,"y":1,"color":"magenta"},{"x":8,"y":3,"color":"magenta"},{"x":5,"y":5,"color":"magenta"}]},
+ {"name":"Crossfire","tip":"Beams may cross each other freely. Route both colours home.","w":11,"h":8,"par":3,
+  "walls":[[8,2],[8,6],[4,0]],
+  "emitters":[{"x":0,"y":2,"dir":1,"color":"cyan"},{"x":10,"y":4,"dir":3,"color":"magenta"}],
+  "mirrors":[{"x":5,"y":2,"s":0},{"x":5,"y":6,"s":1},{"x":2,"y":4,"s":0},
+             {"x":8,"y":1,"s":0},{"x":9,"y":6,"s":1}],
+  "splitters":[],"portals":[],
+  "crystals":[{"x":5,"y":4,"color":"cyan"},{"x":2,"y":6,"color":"cyan"},
+              {"x":8,"y":4,"color":"magenta"},{"x":2,"y":1,"color":"magenta"}]},
+ {"name":"Split Spectrum","tip":"A splitter, two colours, and a wall that only helps if you read it right.","w":11,"h":8,"par":4,
+  "walls":[[5,3],[2,6],[10,6]],
+  "emitters":[{"x":0,"y":4,"dir":1,"color":"cyan"},{"x":9,"y":0,"dir":2,"color":"amber"}],
+  "mirrors":[{"x":4,"y":1,"s":0},{"x":8,"y":4,"s":0},{"x":9,"y":3,"s":1},{"x":1,"y":6,"s":1}],
+  "splitters":[{"x":4,"y":4,"s":1}],
+  "portals":[],
+  "crystals":[{"x":1,"y":1,"color":"cyan"},{"x":6,"y":4,"color":"cyan"},{"x":8,"y":6,"color":"cyan"},
+              {"x":9,"y":1,"color":"amber"},{"x":6,"y":3,"color":"amber"}]},
+ {"name":"Veil Maze","tip":"The veil lifts violet light over the maze while lime threads underneath.","w":11,"h":8,"par":4,
+  "walls":[[6,6],[6,2],[1,4]],
+  "emitters":[{"x":0,"y":6,"dir":1,"color":"violet"},{"x":0,"y":1,"dir":1,"color":"lime"}],
+  "mirrors":[{"x":3,"y":6,"s":1},{"x":8,"y":1,"s":1},{"x":5,"y":1,"s":0},{"x":5,"y":5,"s":0},
+             {"x":1,"y":3,"s":0},{"x":10,"y":6,"s":1}],
+  "splitters":[],
+  "portals":[{"x":3,"y":3,"id":1},{"x":8,"y":3,"id":1}],
+  "crystals":[{"x":8,"y":2,"color":"violet"},{"x":10,"y":1,"color":"violet"},
+              {"x":5,"y":3,"color":"lime"},{"x":9,"y":5,"color":"lime"}]},
+ {"name":"The Grand Split","tip":"Split cyan light in two while magenta slips through the veil beneath it.","w":11,"h":9,"par":4,
+  "walls":[[5,6],[5,7],[9,2],[4,7]],
+  "emitters":[{"x":0,"y":4,"dir":1,"color":"cyan"},{"x":10,"y":8,"dir":3,"color":"magenta"}],
+  "mirrors":[{"x":3,"y":1,"s":1},{"x":7,"y":4,"s":0},{"x":8,"y":8,"s":0},
+             {"x":9,"y":6,"s":0},{"x":5,"y":0,"s":1}],
+  "splitters":[{"x":3,"y":4,"s":1}],
+  "portals":[{"x":8,"y":5,"id":1},{"x":1,"y":7,"id":1}],
+  "crystals":[{"x":6,"y":1,"color":"cyan"},{"x":5,"y":4,"color":"cyan"},{"x":7,"y":7,"color":"cyan"},
+              {"x":8,"y":6,"color":"magenta"},{"x":1,"y":2,"color":"magenta"}]},
+ {"name":"Serpent's Prism","tip":"A violet serpent coils through the chamber. Some mirrors already tell the truth — don't fix what glows.","w":12,"h":9,"par":5,
+  "walls":[[9,2],[4,4],[10,7]],
+  "emitters":[{"x":0,"y":7,"dir":1,"color":"violet"},{"x":11,"y":0,"dir":2,"color":"cyan"}],
+  "mirrors":[{"x":2,"y":7,"s":1},{"x":2,"y":2,"s":1},{"x":6,"y":2,"s":0},{"x":6,"y":6,"s":0},
+             {"x":3,"y":6,"s":1},{"x":11,"y":4,"s":1},{"x":7,"y":4,"s":0},
+             {"x":9,"y":7,"s":0},{"x":4,"y":0,"s":1}],
+  "splitters":[],"portals":[],
+  "crystals":[{"x":4,"y":2,"color":"violet"},{"x":6,"y":4,"color":"violet"},
+              {"x":5,"y":6,"color":"violet"},{"x":3,"y":4,"color":"violet"},
+              {"x":8,"y":4,"color":"cyan"},{"x":7,"y":1,"color":"cyan"}]},
+ {"name":"Keeper of the Last Light","tip":"Everything you have learned: mirrors, a splitter, the veil, three colours. Wake the last light.","w":12,"h":9,"par":5,
+  "walls":[[10,2],[10,8],[2,6]],
+  "emitters":[{"x":0,"y":4,"dir":1,"color":"cyan"},{"x":11,"y":1,"dir":3,"color":"magenta"},
+              {"x":0,"y":8,"dir":1,"color":"amber"}],
+  "mirrors":[{"x":3,"y":1,"s":0},{"x":9,"y":7,"s":0},{"x":8,"y":1,"s":1},{"x":8,"y":6,"s":1},
+             {"x":5,"y":8,"s":1},{"x":5,"y":2,"s":1},{"x":11,"y":4,"s":1},{"x":1,"y":6,"s":0}],
+  "splitters":[{"x":3,"y":4,"s":1}],
+  "portals":[{"x":6,"y":4,"id":1},{"x":6,"y":7,"id":1}],
+  "crystals":[{"x":1,"y":1,"color":"cyan"},{"x":9,"y":5,"color":"cyan"},
+              {"x":8,"y":4,"color":"magenta"},{"x":11,"y":6,"color":"magenta"},
+              {"x":5,"y":5,"color":"amber"},{"x":7,"y":2,"color":"amber"}]}
+]/*LEVELS_END*/;
+
+/* ---------------- beam simulation (pure) ----------------
+   states: array of 0/1 for rotatables in order mirrors-then-splitters.
+   Returns { paths:[{color, points:[[x,y],...]} ], lit:Set of crystal idx }.
+   Points are in cell coordinates (cell centres are integers). */
+function simulate(level, states){
+  const rotAt = new Map();
+  level.mirrors.forEach((m,i)=>rotAt.set(m.x+","+m.y,{type:"mirror",state:states[i]}));
+  level.splitters.forEach((s,i)=>rotAt.set(s.x+","+s.y,{type:"splitter",state:states[level.mirrors.length+i]}));
+  const wallAt = new Set(level.walls.map(w=>w[0]+","+w[1]));
+  const emitterAt = new Set(level.emitters.map(e=>e.x+","+e.y));
+  const crystalAt = new Map();
+  level.crystals.forEach((c,i)=>crystalAt.set(c.x+","+c.y,{...c,idx:i}));
+  const portalAt = new Map();
+  level.portals.forEach(p=>{
+    const twin = level.portals.find(q=>q.id===p.id && q!==p);
+    if(twin) portalAt.set(p.x+","+p.y,twin);
+  });
+
+  const paths = [], lit = new Set(), visited = new Set();
+  const queue = level.emitters.map(e=>({x:e.x,y:e.y,dir:e.dir,color:e.color,points:[[e.x,e.y]]}));
+
+  while(queue.length){
+    let ray = queue.shift();
+    let {x,y,dir,color} = ray;
+    let points = ray.points;
+    for(let guard=0; guard<400; guard++){
+      const key = x+","+y+","+dir+","+color;
+      if(visited.has(key)) break;
+      visited.add(key);
+      const nx = x + DIRS[dir][0], ny = y + DIRS[dir][1];
+      if(nx<0 || ny<0 || nx>=level.w || ny>=level.h){
+        points.push([x + DIRS[dir][0]*0.62, y + DIRS[dir][1]*0.62]);
+        break;
+      }
+      points.push([nx,ny]);
+      const cellKey = nx+","+ny;
+      if(wallAt.has(cellKey) || emitterAt.has(cellKey)) break;
+      const crystal = crystalAt.get(cellKey);
+      if(crystal && crystal.color===color) lit.add(crystal.idx);
+      const rot = rotAt.get(cellKey);
+      if(rot){
+        const reflected = REFLECT[rot.state][dir];
+        if(rot.type==="splitter"){
+          queue.push({x:nx,y:ny,dir:reflected,color,points:[[nx,ny]]});
+          /* straight beam continues below */
+        }else{
+          dir = reflected;
+        }
+        x = nx; y = ny; continue;
+      }
+      const twin = portalAt.get(cellKey);
+      if(twin){
+        paths.push({color,points});
+        x = twin.x; y = twin.y;
+        points = [[x,y]];
+        continue; /* same direction out of the twin ring */
+      }
+      x = nx; y = ny;
+    }
+    if(points.length>1) paths.push({color,points});
+  }
+  return {paths, lit};
+}
+
+/* Brute-force: closest solution (fewest flips) from a given state.
+   Rotatables per level <= 10, so at most 1024 simulations. */
+function findSolution(level, fromStates){
+  const n = level.mirrors.length + level.splitters.length;
+  let best = null, bestFlips = Infinity;
+  for(let mask=0; mask<(1<<n); mask++){
+    const states = [];
+    let flips = 0;
+    for(let i=0;i<n;i++){ states.push((mask>>i)&1); if(states[i]!==fromStates[i]) flips++; }
+    if(flips>=bestFlips) continue;
+    const {lit} = simulate(level, states);
+    if(lit.size===level.crystals.length){ best = states; bestFlips = flips; }
+  }
+  return best ? {states:best, flips:bestFlips} : null;
+}
+
+/* ---------------- progress / storage ---------------- */
+const SAVE_KEY = "prismfall-progress-v1";
+let save = {unlocked:1, best:{}, muted:false};
+try{
+  const raw = localStorage.getItem(SAVE_KEY);
+  if(raw){ const parsed = JSON.parse(raw); if(parsed && typeof parsed==="object") save = {...save,...parsed}; }
+}catch(e){ /* storage unavailable: play session-only */ }
+function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} }
+function totalStars(){ return Object.values(save.best).reduce((a,b)=>a+(b.stars||0),0); }
+function totalScore(){ return Object.values(save.best).reduce((a,b)=>a+(b.score||0),0); }
+
+/* ---------------- audio (synthesized, no assets) ---------------- */
+let audioCtx = null;
+function ensureAudio(){
+  if(!audioCtx){
+    try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ audioCtx = null; }
+  }
+  if(audioCtx && audioCtx.state==="suspended") audioCtx.resume();
+}
+function tone(freq, dur, type, gain, delay, slideTo){
+  if(save.muted || !audioCtx) return;
+  const t0 = audioCtx.currentTime + (delay||0);
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type||"sine"; osc.frequency.setValueAtTime(freq, t0);
+  if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(gain||0.12, t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start(t0); osc.stop(t0+dur+0.05);
+}
+const sfx = {
+  rotate(){ tone(340,.14,"triangle",.10,0,620); tone(1180,.07,"sine",.05,.02); },
+  crystal(n){ const scale=[523.25,587.33,659.25,783.99,880,1046.5]; tone(scale[Math.min(n,scale.length-1)],.5,"sine",.13); tone(scale[Math.min(n,scale.length-1)]*2,.35,"sine",.05,.03); },
+  click(){ tone(660,.07,"triangle",.07); },
+  undo(){ tone(520,.12,"triangle",.08,0,300); },
+  hint(){ tone(987.77,.3,"sine",.09); tone(1318.5,.4,"sine",.08,.12); },
+  locked(){ tone(180,.16,"square",.05); },
+  win(){ [523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>tone(f,.85,"sine",.13,i*.11));
+         tone(261.63,1.4,"triangle",.07,0); }
+};
+
+/* ---------------- game state ---------------- */
+const $ = id => document.getElementById(id);
+const canvas = $("game"), ctx = canvas.getContext("2d");
+const stageWrap = $("stageWrap");
+
+let levelIndex = 0;
+let rotatables = [];        /* {x,y,type,state,angle,targetAngle} mirrors then splitters */
+let moves = 0, hintsUsed = 0, undoStack = [];
+let sim = {paths:[], lit:new Set()};
+let cursor = {x:0,y:0}, hoverCell = null;
+let hintIndex = -1, hintUntil = 0;
+let won = false, winTimer = null;
+let particles = [];
+let screen = "title";       /* title | play | levels | help | complete */
+let helpReturn = "title";
+let viewW = 800, viewH = 600;
+
+function level(){ return LEVELS[levelIndex]; }
+function currentStates(){ return rotatables.map(r=>r.state); }
+function angleFor(state){ return state===0 ? -Math.PI/4 : Math.PI/4; }
+
+function loadLevel(idx){
+  levelIndex = Math.max(0, Math.min(LEVELS.length-1, idx));
+  const lv = level();
+  rotatables = [
+    ...lv.mirrors.map(m=>({x:m.x,y:m.y,type:"mirror",state:m.s})),
+    ...lv.splitters.map(s=>({x:s.x,y:s.y,type:"splitter",state:s.s}))
+  ].map(r=>({...r, angle:angleFor(r.state), targetAngle:angleFor(r.state)}));
+  moves = 0; hintsUsed = 0; undoStack = [];
+  won = false; hintIndex = -1; particles = [];
+  if(winTimer){ clearTimeout(winTimer); winTimer = null; }
+  cursor = rotatables.length ? {x:rotatables[0].x, y:rotatables[0].y} : {x:0,y:0};
+  sim = simulate(lv, currentStates());
+  updatePanel();
+}
+
+function updatePanel(){
+  const lv = level();
+  $("levelKicker").textContent = "CHAMBER " + (levelIndex+1) + " OF " + LEVELS.length;
+  $("levelTitle").textContent = lv.name;
+  $("levelSub").textContent = lv.w + " × " + lv.h + " chamber · " + lv.crystals.length + " crystals";
+  $("levelTip").textContent = lv.tip;
+  $("movesVal").textContent = moves;
+  $("parVal").textContent = lv.par;
+  const best = save.best[levelIndex];
+  $("bestVal").textContent = best ? best.moves : "–";
+  $("undoBtn").disabled = undoStack.length===0 || won;
+  const pips = $("crystalPips");
+  pips.innerHTML = "";
+  lv.crystals.forEach((c,i)=>{
+    const d = document.createElement("div");
+    d.className = "pip" + (sim.lit.has(i) ? " lit" : "");
+    d.style.setProperty("--c", COLORS[c.color].main);
+    d.title = COLORS[c.color].name + " crystal" + (sim.lit.has(i) ? " (lit)" : "");
+    pips.appendChild(d);
+  });
+  $("totalStars").textContent = totalStars() + " / " + (LEVELS.length*3);
+  $("totalScore").textContent = totalScore().toLocaleString("en-US");
+  const dots = $("progressDots");
+  dots.innerHTML = "";
+  LEVELS.forEach((_,i)=>{
+    const b = document.createElement("button");
+    b.className = "dot" + (save.best[i] ? " done" : "") + (i===levelIndex ? " current" : "");
+    b.disabled = i >= save.unlocked;
+    b.title = "Chamber " + (i+1) + ": " + LEVELS[i].name + (i>=save.unlocked ? " (locked)" : "");
+    b.setAttribute("aria-label", b.title);
+    b.addEventListener("click", ()=>{ ensureAudio(); sfx.click(); startLevel(i); });
+    dots.appendChild(b);
+  });
+  $("muteBtn").innerHTML = save.muted ? "&#128263;" : "&#128266;";
+  $("playBtn").textContent = (save.unlocked>1 || Object.keys(save.best).length)
+    ? "Continue — Chamber " + Math.min(save.unlocked, LEVELS.length) : "Play";
+}
+
+/* ---------------- overlays ---------------- */
+const OVERLAYS = {title:"titleScreen", levels:"levelSelect", help:"helpOverlay", complete:"completeOverlay"};
+function showScreen(name){
+  screen = name;
+  Object.entries(OVERLAYS).forEach(([key,id])=>{
+    $(id).classList.toggle("hidden", key!==name);
+  });
+}
+function startLevel(idx){
+  loadLevel(idx);
+  showScreen("play");
+}
+function openLevels(){
+  const grid = $("levelGrid");
+  grid.innerHTML = "";
+  LEVELS.forEach((lv,i)=>{
+    const b = document.createElement("button");
+    b.className = "lvl-btn" + (i===levelIndex ? " current" : "");
+    const locked = i >= save.unlocked;
+    b.disabled = locked;
+    const best = save.best[i];
+    const stars = best ? "★".repeat(best.stars) + "☆".repeat(3-best.stars) : "";
+    b.innerHTML = (locked ? "&#128274;" : (i+1)) +
+      "<small class='" + (best ? "" : "dim") + "'>" + (locked ? "locked" : (stars || lv.name.split(" ")[0])) + "</small>";
+    b.title = lv.name + (locked ? " (locked)" : "");
+    b.addEventListener("click", ()=>{ ensureAudio(); sfx.click(); startLevel(i); });
+    grid.appendChild(b);
+  });
+  showScreen("levels");
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+/* ---------------- actions ---------------- */
+function rotateAt(idx, viaUndo){
+  if(won || idx<0 || idx>=rotatables.length) return;
+  const r = rotatables[idx];
+  const prevLit = new Set(sim.lit);
+  if(!viaUndo) undoStack.push(idx);
+  r.state = r.state===0 ? 1 : 0;
+  r.targetAngle = angleFor(r.state);
+  moves = Math.max(0, moves + (viaUndo ? -1 : 1));
+  if(hintIndex===idx) hintIndex = -1;
+  sim = simulate(level(), currentStates());
+  updatePanel();
+  if(viaUndo){ sfx.undo(); return; }
+  sfx.rotate();
+  const newly = [...sim.lit].filter(i=>!prevLit.has(i));
+  newly.forEach((ci,k)=>{
+    setTimeout(()=>sfx.crystal(sim.lit.size-1), k*90);
+    burst(level().crystals[ci].x, level().crystals[ci].y, COLORS[level().crystals[ci].color].main, 16);
+  });
+  if(sim.lit.size===level().crystals.length) onWin();
+}
+function rotateCell(x,y){
+  const idx = rotatables.findIndex(r=>r.x===x && r.y===y);
+  if(idx>=0){ cursor = {x,y}; rotateAt(idx,false); return true; }
+  return false;
+}
+function undo(){
+  if(won || !undoStack.length) return;
+  rotateAt(undoStack.pop(), true);
+  updatePanel();
+}
+function restart(){
+  if(screen!=="play") return;
+  ensureAudio(); sfx.click();
+  loadLevel(levelIndex);
+  toast("Chamber reset — the light waits.");
+}
+function hint(){
+  if(won || screen!=="play") return;
+  ensureAudio();
+  const sol = findSolution(level(), currentStates());
+  if(!sol){ toast("No solution from here — try Restart."); return; }
+  if(sol.flips===0){ toast("Every crystal is already lit!"); return; }
+  const idx = sol.states.findIndex((s,i)=>s!==rotatables[i].state);
+  hintIndex = idx;
+  hintUntil = performance.now() + 2800;
+  cursor = {x:rotatables[idx].x, y:rotatables[idx].y};
+  hintsUsed++;
+  sfx.hint();
+  toast("Hint: turn the glowing " + rotatables[idx].type + ". (" + sol.flips +
+        " turn" + (sol.flips===1?"":"s") + " from a solution)");
+}
+function onWin(){
+  won = true;
+  updatePanel();
+  sfx.win();
+  level().crystals.forEach((c,i)=>{
+    setTimeout(()=>burst(c.x, c.y, COLORS[c.color].main, 30), i*110);
+  });
+  const lv = level();
+  const stars = moves<=lv.par ? 3 : (moves<=lv.par+3 ? 2 : 1);
+  const score = Math.max(300, 1000 + stars*200 - Math.max(0,moves-lv.par)*30 - hintsUsed*75);
+  const prevBest = save.best[levelIndex];
+  if(!prevBest || score>prevBest.score) save.best[levelIndex] = {stars, score, moves};
+  save.unlocked = Math.min(LEVELS.length, Math.max(save.unlocked, levelIndex+2));
+  persist();
+  const isLast = levelIndex===LEVELS.length-1;
+  winTimer = setTimeout(()=>{
+    $("completeTitle").textContent = isLast ? "The Last Light Burns Again!" : "Chamber Lit!";
+    $("completeStars").innerHTML = [1,2,3].map(i=>
+      "<span class='" + (i<=stars ? "on" : "") + "'>★</span>").join("");
+    $("completeText").textContent = isLast
+      ? "Every chamber glows. You are truly the Keeper of the Last Light — " +
+        totalStars() + " of " + (LEVELS.length*3) + " stars, " +
+        totalScore().toLocaleString("en-US") + " points. Replay any chamber to chase perfect pars!"
+      : (stars===3 ? "A flawless routing — par matched, keeper."
+                   : "The crystals sing. Replay to chase a three-star par.");
+    $("completeMoves").textContent = moves;
+    $("completePar").textContent = lv.par;
+    $("completeScore").textContent = score.toLocaleString("en-US");
+    $("nextBtn").textContent = isLast ? "Play Again from Chamber 1" : "Next Chamber";
+    updatePanel();
+    showScreen("complete");
+  }, 1050);
+}
+function burst(cellX, cellY, color, count){
+  for(let i=0;i<count;i++){
+    const a = Math.random()*Math.PI*2, sp = 0.6 + Math.random()*2.4;
+    particles.push({x:cellX, y:cellY, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 0.7,
+                    life:1, decay:0.012 + Math.random()*0.02, color,
+                    size:1.6 + Math.random()*2.6});
+  }
+}
+
+/* ---------------- input ---------------- */
+function boardGeom(){
+  const lv = level();
+  const pad = Math.max(18, Math.min(viewW, viewH)*0.045);
+  const cell = Math.min((viewW-pad*2)/lv.w, (viewH-pad*2)/lv.h);
+  return {cell, ox:(viewW-cell*lv.w)/2, oy:(viewH-cell*lv.h)/2};
+}
+function eventCell(ev){
+  const rect = canvas.getBoundingClientRect();
+  const px = ev.clientX-rect.left, py = ev.clientY-rect.top;
+  const g = boardGeom();
+  const x = Math.floor((px-g.ox)/g.cell), y = Math.floor((py-g.oy)/g.cell);
+  if(x<0||y<0||x>=level().w||y>=level().h) return null;
+  return {x,y};
+}
+canvas.addEventListener("pointerdown", ev=>{
+  ensureAudio();
+  if(screen!=="play") return;
+  const c = eventCell(ev);
+  if(c) rotateCell(c.x, c.y);
+});
+canvas.addEventListener("pointermove", ev=>{
+  hoverCell = (screen==="play") ? eventCell(ev) : null;
+  canvas.style.cursor = (hoverCell && rotatables.some(r=>r.x===hoverCell.x&&r.y===hoverCell.y))
+    ? "pointer" : "default";
+});
+canvas.addEventListener("pointerleave", ()=>{ hoverCell = null; });
+
+document.addEventListener("keydown", ev=>{
+  const k = ev.key;
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(k)) ev.preventDefault();
+  ensureAudio();
+  if(k==="m" || k==="M"){ toggleMute(); return; }
+  if(k==="Escape"){
+    if(screen==="help") showScreen(helpReturn);
+    else if(screen==="play"){ helpReturn="play"; showScreen("help"); }
+    else if(screen==="levels") showScreen("title");
+    return;
+  }
+  if(screen==="title" && (k==="Enter" || k===" ")){ playFromTitle(); return; }
+  if(screen!=="play") return;
+  const lv = level();
+  if(k==="ArrowUp"||k==="w"||k==="W") cursor.y = Math.max(0,cursor.y-1);
+  else if(k==="ArrowDown"||k==="s"||k==="S") cursor.y = Math.min(lv.h-1,cursor.y+1);
+  else if(k==="ArrowLeft"||k==="a"||k==="A") cursor.x = Math.max(0,cursor.x-1);
+  else if(k==="ArrowRight"||k==="d"||k==="D") cursor.x = Math.min(lv.w-1,cursor.x+1);
+  else if(k===" "||k==="Enter") rotateCell(cursor.x,cursor.y);
+  else if(k==="r"||k==="R") restart();
+  else if(k==="u"||k==="U") undo();
+  else if(k==="h"||k==="H") hint();
+  else if(k==="p"||k==="P"){ helpReturn="play"; showScreen("help"); }
+});
+
+function toggleMute(){
+  save.muted = !save.muted;
+  persist(); updatePanel();
+  if(!save.muted){ ensureAudio(); sfx.click(); }
+  toast(save.muted ? "Sound off." : "Sound on.");
+}
+function playFromTitle(){
+  ensureAudio(); sfx.click();
+  const firstUnfinished = LEVELS.findIndex((_,i)=>!save.best[i] && i<save.unlocked);
+  startLevel(firstUnfinished>=0 ? firstUnfinished : Math.min(save.unlocked-1, LEVELS.length-1));
+}
+
+$("playBtn").addEventListener("click", playFromTitle);
+$("titleLevelsBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click(); openLevels(); });
+$("titleHelpBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click(); helpReturn="title"; showScreen("help"); });
+$("levelsBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click(); openLevels(); });
+$("panelLevelsBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click(); openLevels(); });
+$("levelsBackBtn").addEventListener("click", ()=>{ sfx.click(); showScreen(won||moves>0||Object.keys(save.best).length ? "play" : "title"); });
+$("helpBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click(); helpReturn = screen==="help" ? helpReturn : (screen==="play" ? "play" : "title"); showScreen("help"); });
+$("helpCloseBtn").addEventListener("click", ()=>{ sfx.click(); showScreen(helpReturn); });
+$("muteBtn").addEventListener("click", ()=>{ ensureAudio(); toggleMute(); });
+$("hintBtn").addEventListener("click", hint);
+$("undoBtn").addEventListener("click", ()=>{ ensureAudio(); undo(); });
+$("restartBtn").addEventListener("click", restart);
+$("nextBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click();
+  startLevel(levelIndex>=LEVELS.length-1 ? 0 : levelIndex+1); });
+$("replayBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click(); startLevel(levelIndex); });
+$("completeLevelsBtn").addEventListener("click", ()=>{ ensureAudio(); sfx.click(); openLevels(); });
+
+/* ---------------- resize (fill viewport, crisp on retina) ---------------- */
+function resize(){
+  const rect = stageWrap.getBoundingClientRect();
+  viewW = Math.max(280, rect.width); viewH = Math.max(240, rect.height);
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  canvas.width = Math.round(viewW*dpr);
+  canvas.height = Math.round(viewH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener("resize", resize);
+if(window.ResizeObserver) new ResizeObserver(resize).observe(stageWrap);
+
+/* ---------------- drawing ---------------- */
+const STARS = Array.from({length:110},(_,i)=>{
+  let s = (i+1)*2654435761 % 4294967296;
+  const rnd = ()=>{ s = (s*1664525 + 1013904223) % 4294967296; return s/4294967296; };
+  return {x:rnd(), y:rnd(), r:0.6+rnd()*1.7, p:rnd()*Math.PI*2};
+});
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+let lastT = 0;
+function draw(t){
+  requestAnimationFrame(draw);
+  const dt = Math.min(0.05, lastT ? (t-lastT)/1000 : 0.016);
+  lastT = t;
+  const lv = level(), g = boardGeom(), cell = g.cell;
+  const cx = x => g.ox + (x+0.5)*cell, cy = y => g.oy + (y+0.5)*cell;
+
+  /* backdrop */
+  const bg = ctx.createRadialGradient(viewW*0.5,viewH*0.42,60,viewW*0.5,viewH*0.5,Math.max(viewW,viewH)*0.75);
+  bg.addColorStop(0,"#141736"); bg.addColorStop(0.55,"#0b0d26"); bg.addColorStop(1,"#06071a");
+  ctx.fillStyle = bg; ctx.fillRect(0,0,viewW,viewH);
+  STARS.forEach(s=>{
+    const a = 0.25 + 0.55*Math.abs(Math.sin(t*0.0007 + s.p));
+    ctx.globalAlpha = a; ctx.fillStyle = "#cdd6ff";
+    ctx.beginPath(); ctx.arc(s.x*viewW, s.y*viewH, s.r, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  /* board frame + floor */
+  const bw = cell*lv.w, bh = cell*lv.h;
+  ctx.save();
+  ctx.shadowColor = "rgba(99,102,241,.55)"; ctx.shadowBlur = 34;
+  const frameGrad = ctx.createLinearGradient(g.ox,g.oy,g.ox+bw,g.oy+bh);
+  frameGrad.addColorStop(0,"#22d3ee"); frameGrad.addColorStop(0.5,"#818cf8"); frameGrad.addColorStop(1,"#e879f9");
+  ctx.fillStyle = frameGrad;
+  rr(g.ox-3,g.oy-3,bw+6,bh+6,14); ctx.fill();
+  ctx.restore();
+  for(let y=0;y<lv.h;y++) for(let x=0;x<lv.w;x++){
+    ctx.fillStyle = (x+y)%2 ? "#171a3d" : "#12142f";
+    ctx.fillRect(g.ox+x*cell, g.oy+y*cell, cell, cell);
+  }
+  ctx.strokeStyle = "rgba(140,150,255,.10)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for(let x=1;x<lv.w;x++){ ctx.moveTo(g.ox+x*cell,g.oy); ctx.lineTo(g.ox+x*cell,g.oy+bh); }
+  for(let y=1;y<lv.h;y++){ ctx.moveTo(g.ox,g.oy+y*cell); ctx.lineTo(g.ox+bw,g.oy+y*cell); }
+  ctx.stroke();
+
+  /* walls */
+  lv.walls.forEach(([x,y])=>{
+    const px = g.ox+x*cell, py = g.oy+y*cell, m = cell*0.07;
+    const wg = ctx.createLinearGradient(px,py,px,py+cell);
+    wg.addColorStop(0,"#3b4066"); wg.addColorStop(1,"#23264a");
+    ctx.fillStyle = wg; rr(px+m,py+m,cell-2*m,cell-2*m,cell*0.14); ctx.fill();
+    ctx.strokeStyle = "rgba(180,190,255,.35)"; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = "rgba(10,11,30,.5)"; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(px+cell*0.28,py+cell*0.3); ctx.lineTo(px+cell*0.46,py+cell*0.52);
+    ctx.lineTo(px+cell*0.38,py+cell*0.72);
+    ctx.moveTo(px+cell*0.62,py+cell*0.24); ctx.lineTo(px+cell*0.7,py+cell*0.48);
+    ctx.stroke();
+  });
+
+  /* portals (under beams) */
+  lv.portals.forEach((p,i)=>{
+    const px = cx(p.x), py = cy(p.y), R = cell*0.36;
+    const col = p.id%2 ? "#e879f9" : "#22d3ee";
+    ctx.save();
+    ctx.shadowColor = col; ctx.shadowBlur = 16;
+    for(let k=0;k<3;k++){
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.9-k*0.25;
+      ctx.lineWidth = Math.max(2,cell*0.055);
+      const start = t*0.0022*(k%2?-1:1) + k*2.1 + i;
+      ctx.beginPath(); ctx.arc(px,py,R-k*cell*0.085,start,start+Math.PI*1.35); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(8,9,26,.85)";
+    ctx.beginPath(); ctx.arc(px,py,R*0.42,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(px,py,Math.max(1.6,cell*0.045),0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+
+  /* beams */
+  const pulse = 0.82 + 0.18*Math.sin(t*0.006);
+  sim.paths.forEach(path=>{
+    if(path.points.length<2) return;
+    const pts = path.points.map(([x,y])=>[cx(x),cy(y)]);
+    const col = COLORS[path.color];
+    ctx.save();
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    const trace = ()=>{ ctx.beginPath(); pts.forEach(([x,y],i)=> i?ctx.lineTo(x,y):ctx.moveTo(x,y)); };
+    ctx.strokeStyle = col.main; ctx.globalAlpha = 0.13*pulse;
+    ctx.lineWidth = cell*0.34; ctx.shadowColor = col.main; ctx.shadowBlur = cell*0.4; trace(); ctx.stroke();
+    ctx.globalAlpha = 0.5; ctx.lineWidth = cell*0.15; trace(); ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = col.soft; ctx.lineWidth = Math.max(2,cell*0.055);
+    ctx.shadowBlur = cell*0.22; trace(); ctx.stroke();
+    /* travelling photons */
+    ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff"; ctx.shadowBlur = 10;
+    let total = 0; const segs = [];
+    for(let i=1;i<pts.length;i++){
+      const len = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
+      segs.push(len); total += len;
+    }
+    const spacing = Math.max(46, cell*1.15);
+    for(let d=(t*0.14)%spacing; d<total; d+=spacing){
+      let acc = 0;
+      for(let i=0;i<segs.length;i++){
+        if(d<=acc+segs[i] && segs[i]>0){
+          const f = (d-acc)/segs[i];
+          const x = pts[i][0]+(pts[i+1][0]-pts[i][0])*f;
+          const y = pts[i][1]+(pts[i+1][1]-pts[i][1])*f;
+          ctx.beginPath(); ctx.arc(x,y,Math.max(1.8,cell*0.05),0,Math.PI*2); ctx.fill();
+          break;
+        }
+        acc += segs[i];
+      }
+    }
+    ctx.restore();
+  });
+
+  /* emitters */
+  lv.emitters.forEach(e=>{
+    const px = cx(e.x), py = cy(e.y), col = COLORS[e.color];
+    ctx.save();
+    ctx.shadowColor = col.main; ctx.shadowBlur = 20*pulse;
+    const eg = ctx.createRadialGradient(px-cell*0.1,py-cell*0.12,2,px,py,cell*0.42);
+    eg.addColorStop(0,"#ffffff"); eg.addColorStop(0.35,col.soft); eg.addColorStop(1,col.main);
+    ctx.fillStyle = eg;
+    ctx.beginPath();
+    ctx.moveTo(px,py-cell*0.4); ctx.lineTo(px+cell*0.3,py); ctx.lineTo(px,py+cell*0.4);
+    ctx.lineTo(px-cell*0.3,py); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 1.4; ctx.stroke();
+    const d = DIRS[e.dir];
+    ctx.fillStyle = "#0b0d26";
+    ctx.beginPath();
+    const ax = px+d[0]*cell*0.2, ay = py+d[1]*cell*0.2;
+    ctx.moveTo(ax+d[0]*cell*0.13, ay+d[1]*cell*0.13);
+    ctx.lineTo(ax-d[1]*cell*0.09, ay-d[0]*cell*0.09);
+    ctx.lineTo(ax+d[1]*cell*0.09, ay+d[0]*cell*0.09);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+
+  /* crystals */
+  lv.crystals.forEach((c,i)=>{
+    const px = cx(c.x), py = cy(c.y), col = COLORS[c.color], lit = sim.lit.has(i);
+    const s = cell*(lit ? 0.34+0.025*Math.sin(t*0.008+i) : 0.3);
+    ctx.save();
+    if(lit){ ctx.shadowColor = col.main; ctx.shadowBlur = 26*pulse; }
+    const cg = ctx.createLinearGradient(px,py-s,px,py+s);
+    if(lit){ cg.addColorStop(0,"#ffffff"); cg.addColorStop(0.4,col.soft); cg.addColorStop(1,col.main); }
+    else{ cg.addColorStop(0,"rgba(200,205,255,.5)"); cg.addColorStop(1,col.main); }
+    ctx.globalAlpha = lit ? 1 : 0.42;
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(px,py-s); ctx.lineTo(px+s*0.72,py-s*0.18); ctx.lineTo(px+s*0.45,py+s);
+    ctx.lineTo(px-s*0.45,py+s); ctx.lineTo(px-s*0.72,py-s*0.18); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = lit ? "#ffffff" : "rgba(220,225,255,.55)";
+    ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = "rgba(11,13,38,.35)"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px,py-s); ctx.lineTo(px,py+s);
+    ctx.moveTo(px-s*0.72,py-s*0.18); ctx.lineTo(px+s*0.72,py-s*0.18);
+    ctx.stroke();
+    if(lit){
+      ctx.globalAlpha = 0.75+0.25*Math.sin(t*0.01+i*2);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6;
+      const sp = cell*0.16, sx = px+s*0.55, sy = py-s*0.75;
+      ctx.beginPath();
+      ctx.moveTo(sx-sp,sy); ctx.lineTo(sx+sp,sy); ctx.moveTo(sx,sy-sp); ctx.lineTo(sx,sy+sp);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+
+  /* mirrors & splitters */
+  rotatables.forEach((r,idx)=>{
+    r.angle += (r.targetAngle - r.angle)*Math.min(1,dt*14);
+    if(Math.abs(r.targetAngle-r.angle)<0.002) r.angle = r.targetAngle;
+    const px = cx(r.x), py = cy(r.y);
+    ctx.save();
+    /* mount */
+    ctx.fillStyle = "rgba(10,11,32,.72)";
+    ctx.strokeStyle = "rgba(160,170,255,.4)"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(px,py,cell*0.4,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.translate(px,py); ctx.rotate(r.angle);
+    if(r.type==="splitter"){
+      const s = cell*0.34;
+      const sg = ctx.createLinearGradient(-s,-s,s,s);
+      sg.addColorStop(0,"rgba(165,243,252,.95)"); sg.addColorStop(0.5,"rgba(129,140,248,.75)");
+      sg.addColorStop(1,"rgba(240,171,252,.95)");
+      ctx.fillStyle = sg;
+      ctx.shadowColor = "#818cf8"; ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(0,-s); ctx.lineTo(s,0); ctx.lineTo(0,s); ctx.lineTo(-s,0); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+    /* reflective bar */
+    const L = cell*0.36, W = Math.max(4,cell*0.1);
+    const mg = ctx.createLinearGradient(-L,0,L,0);
+    mg.addColorStop(0,"#94a3c8"); mg.addColorStop(0.5,"#ffffff"); mg.addColorStop(1,"#94a3c8");
+    ctx.fillStyle = mg;
+    ctx.shadowColor = "rgba(199,210,254,.9)"; ctx.shadowBlur = 9;
+    rr(-L,-W/2,L*2,W,W/2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#1e2148";
+    ctx.beginPath(); ctx.arc(0,0,Math.max(2.4,cell*0.06),0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "#c7d2fe"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
+
+    if(idx===hintIndex && t<hintUntil){
+      ctx.save();
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3;
+      ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 18;
+      ctx.globalAlpha = 0.65+0.35*Math.sin(t*0.012);
+      ctx.beginPath(); ctx.arc(px,py,cell*(0.47+0.04*Math.sin(t*0.012)),0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+  });
+
+  /* hover + keyboard cursor */
+  if(screen==="play"){
+    if(hoverCell){
+      ctx.strokeStyle = "rgba(103,232,249,.55)"; ctx.lineWidth = 2;
+      rr(g.ox+hoverCell.x*cell+3,g.oy+hoverCell.y*cell+3,cell-6,cell-6,9); ctx.stroke();
+    }
+    const px = g.ox+cursor.x*cell, py = g.oy+cursor.y*cell, m = 4, len = cell*0.24;
+    ctx.strokeStyle = "#fcd34d"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(251,191,36,.8)"; ctx.shadowBlur = 7;
+    ctx.beginPath();
+    [[px+m,py+m,1,1],[px+cell-m,py+m,-1,1],[px+m,py+cell-m,1,-1],[px+cell-m,py+cell-m,-1,-1]]
+      .forEach(([x,y,sx,sy])=>{
+        ctx.moveTo(x+sx*len,y); ctx.lineTo(x,y); ctx.lineTo(x,y+sy*len);
+      });
+    ctx.stroke(); ctx.shadowBlur = 0;
+  }
+
+  /* particles */
+  particles = particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 1.5*dt; p.life -= p.decay;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0,p.life);
+    ctx.fillStyle = p.color; ctx.shadowColor = p.color; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(cx(p.x),cy(p.y),p.size,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+/* ---------------- init ---------------- */
+(function init(){
+  const firstUnfinished = LEVELS.findIndex((_,i)=>!save.best[i] && i<save.unlocked);
+  loadLevel(firstUnfinished>=0 ? firstUnfinished : 0);
+  resize();
+  showScreen("title");
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
