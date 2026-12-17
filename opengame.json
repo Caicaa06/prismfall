@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Prismfall — Keeper of the Last Light",
+  "tagline": "auto",
+  "description": "Rotate mirrors to bend colored beams of light through ruined halls and wake every crystal. Twelve handcrafted puzzle halls with splitters, portals, par scores and star ratings.",
+  "genre": "auto",
+  "kind": "game",
+  "controls": "auto",
+  "players": "auto"
+}
